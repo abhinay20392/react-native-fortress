@@ -1,4 +1,6 @@
+import { buildAttestationPayload } from './attestation';
 import type {
+  FortressAttestationPayload,
   FortressConfig,
   FortressStatus,
   FortressSubscription,
@@ -24,6 +26,7 @@ const STUB_THREATS: ThreatEvent[] = [
 let configured = false;
 let monitoring = false;
 let sslPinningConfigured = false;
+let screenCaptureBlocked = false;
 let mode: 'dev' | 'prod' | undefined;
 let exitOn: 'high' | 'critical' = 'high';
 const listeners = new Set<(event: ThreatEvent) => void>();
@@ -116,7 +119,7 @@ export const Fortress = {
       configured,
       sslPinningConfigured,
       platform: 'android',
-      version: '2.0.0',
+      version: '2.1.0',
       mode,
       exitOn,
     };
@@ -124,6 +127,36 @@ export const Fortress = {
 
   async showBlockOverlay(_message?: string): Promise<void> {
     // Stub — native platforms show the real overlay.
+  },
+
+  async collectAttestation(options?: {
+    nonce?: string;
+  }): Promise<FortressAttestationPayload> {
+    const status = await Fortress.getStatus();
+    const threats = await Fortress.runChecks();
+    return buildAttestationPayload({
+      status,
+      compromised: false,
+      confidence: 0,
+      threats,
+      signals: {
+        stub: true,
+        screenCaptureBlocked,
+        ...(options?.nonce ? { nonce: options.nonce } : {}),
+      },
+    });
+  },
+
+  async setScreenCaptureBlocked(blocked: boolean): Promise<void> {
+    screenCaptureBlocked = blocked;
+  },
+
+  async ensureOkHttpFactory(): Promise<SslPinningStatus> {
+    return {
+      ...(await Fortress.getSslPinningStatus()),
+      platformNote:
+        'Stub platform — OkHttp factory re-assert is a no-op outside Android.',
+    };
   },
 
   addThreatListener(

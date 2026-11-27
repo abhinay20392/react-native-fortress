@@ -36,6 +36,7 @@ export function DeviceIntegrityScreen() {
   const [status, setStatus] = useState<FortressStatus | null>(null);
   const [threats, setThreats] = useState<ThreatEvent[]>([]);
   const [compromised, setCompromised] = useState<boolean | null>(null);
+  const [confidence, setConfidence] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,15 +45,18 @@ export function DeviceIntegrityScreen() {
     setError(null);
 
     try {
-      const [nextStatus, nextThreats, nextCompromised] = await Promise.all([
-        Fortress.getStatus(),
-        Fortress.runChecks(),
-        Fortress.isDeviceCompromised(),
-      ]);
+      const [nextStatus, nextThreats, nextCompromised, nextConfidence] =
+        await Promise.all([
+          Fortress.getStatus(),
+          Fortress.runChecks(),
+          Fortress.isDeviceCompromised(),
+          Fortress.getThreatConfidence(),
+        ]);
 
       setStatus(nextStatus);
       setThreats(nextThreats);
       setCompromised(nextCompromised);
+      setConfidence(nextConfidence);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
@@ -109,9 +113,18 @@ export function DeviceIntegrityScreen() {
 
       {status ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Monitoring</Text>
+          <Text style={styles.cardTitle}>Library health</Text>
+          <Text style={styles.row}>
+            Version: <Text style={styles.value}>{status.version}</Text>
+          </Text>
           <Text style={styles.row}>
             Platform: <Text style={styles.value}>{status.platform}</Text>
+          </Text>
+          <Text style={styles.row}>
+            Mode: <Text style={styles.value}>{status.mode ?? '—'}</Text>
+          </Text>
+          <Text style={styles.row}>
+            exitOn: <Text style={styles.value}>{status.exitOn ?? '—'}</Text>
           </Text>
           <Text style={styles.row}>
             Monitoring:{' '}
@@ -148,6 +161,8 @@ export function DeviceIntegrityScreen() {
           {compromised === null ? '—' : compromised ? 'YES' : 'No'}
         </Text>
         <Text style={styles.hint}>
+          Confidence: {confidence == null ? '—' : `${confidence}/100`} (shared
+          C++ score).{' '}
           {compromised
             ? 'One or more integrity signals exceeded the threshold.'
             : 'No integrity threats detected (or only a single low-severity signal).'}

@@ -6,7 +6,12 @@ export type ThreatType =
   | 'jailbreak'
   | 'ssl_pin_failure'
   | 'emulator'
-  | 'repackaging';
+  | 'repackaging'
+  | 'mock_location'
+  | 'developer_options'
+  | 'untrusted_installation'
+  | 'screenshot'
+  | 'screen_recording';
 
 export type ThreatSeverity = 'low' | 'medium' | 'high' | 'critical';
 
@@ -54,6 +59,17 @@ export interface FortressChecksConfig {
   emulator?: boolean;
   /** Android only — requires `expectedSigningCertificateSha256` in config */
   repackaging?: boolean;
+  /** Android: mock / fake GPS providers. Opt-in (default off). */
+  mockLocation?: boolean;
+  /** Android: ADB + developer options. Opt-in (default off). */
+  developerOptions?: boolean;
+  /** Android: sideload / non-Play install source. Opt-in (default off). */
+  untrustedInstall?: boolean;
+  /**
+   * Screenshot / screen-recording signals.
+   * Android + iOS. Opt-in (default off). Medium severity.
+   */
+  screenCapture?: boolean;
 }
 
 /**
@@ -206,4 +222,23 @@ export interface PinnedFetchResult {
 
 export interface FortressSubscription {
   remove(): void;
+}
+
+/**
+ * Client-side attestation payload for your backend.
+ * Fortress never phones home — you POST this to your own verifier.
+ */
+export interface FortressAttestationPayload {
+  version: string;
+  platform: ThreatPlatform;
+  collectedAt: number;
+  compromised: boolean;
+  confidence: number;
+  monitoring: boolean;
+  mode?: FortressMode;
+  exitOn?: ExitOnSeverity;
+  sslPinningConfigured: boolean;
+  threats: ThreatEvent[];
+  /** Platform-specific raw signals from native collectors. */
+  signals: Record<string, string | number | boolean | string[] | null>;
 }

@@ -7,6 +7,7 @@ import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.fortress.root.ThreatResult
+import com.fortress.screen.ScreenCaptureGuard
 import com.fortress.ssl.SslPinningManager
 
 class FortressModule(reactContext: ReactApplicationContext) :
@@ -98,6 +99,32 @@ class FortressModule(reactContext: ReactApplicationContext) :
       promise.resolve(null)
     } catch (error: Exception) {
       promise.reject("E_BLOCK_UI", error.message, error)
+    }
+  }
+
+  override fun collectAttestationSignals(promise: Promise) {
+    try {
+      promise.resolve(orchestrator.collectAttestationSignals())
+    } catch (error: Exception) {
+      promise.reject("E_ATTESTATION", error.message, error)
+    }
+  }
+
+  override fun setScreenCaptureBlocked(blocked: Boolean, promise: Promise) {
+    try {
+      ScreenCaptureGuard.setBlocked(reactApplicationContext, blocked)
+      promise.resolve(null)
+    } catch (error: Exception) {
+      promise.reject("E_SCREEN_CAPTURE", error.message, error)
+    }
+  }
+
+  override fun reassertOkHttpFactory(promise: Promise) {
+    try {
+      SslPinningManager.reassertOkHttpFactory()
+      promise.resolve(SslPinningManager.pinningStatus())
+    } catch (error: Exception) {
+      promise.reject("E_SSL_PINNING", error.message, error)
     }
   }
 

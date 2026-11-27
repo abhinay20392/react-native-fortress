@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.1.0
+
+### Added
+- React hooks: `useFortressStatus`, `useThreatListener`
+- Stricter Spec documentation via `NativeFortress.types.ts` (bridge remains codegen-safe `Object`)
+- Environment signals (Android, opt-in): `checks.mockLocation`, `checks.developerOptions`, `checks.untrustedInstall`
+- Screen capture: `checks.screenCapture` detection + `setScreenCaptureBlocked()` (`FLAG_SECURE` / iOS secure overlay)
+- SSL helpers: `generateAtsPinnedDomains()`, `generateNetworkSecurityConfigXml()`, `ensureOkHttpFactory()`
+- Server attestation (no phone-home): `collectAttestation({ nonce? })` → `FortressAttestationPayload`
+
+### Notes
+- New checks default **off** to preserve 2.0 behavior
+- iOS global `fetch` still needs ATS `NSPinnedDomains` (helper provided) and/or `fetchPinned`
+
 ## 2.0.0
 
 ### Breaking

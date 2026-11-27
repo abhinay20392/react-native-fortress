@@ -18,7 +18,10 @@ import type { PinnedFetchResult, ThreatEvent } from 'react-native-fortress';
 
 const DEMO_HOST = 'jsonplaceholder.typicode.com';
 const DEMO_URL = `https://${DEMO_HOST}/todos/1`;
-const VALID_PIN = '3U84jdV3AKjdpmiBjrwT1shpZS0fQDhoLspJ7Exj1AU=';
+/** Leaf SPKI for typicode.com (Cloudflare/GTS) — refresh when the cert rotates. */
+const VALID_PIN = '9wMjX17+TNcQWiRd1lRtv5Cnc8Ue91RTgxxBgbLQu4Q=';
+/** Google Trust Services WE1 intermediate — backup so leaf rotation is less brittle. */
+const VALID_BACKUP_PIN = 'kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=';
 const INVALID_PIN = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
 
 type RequestState = {
@@ -138,7 +141,7 @@ export function SslPinningDemoScreen() {
   );
 
   useEffect(() => {
-    configurePins([VALID_PIN]).catch(() => undefined);
+    configurePins([VALID_PIN, VALID_BACKUP_PIN]).catch(() => undefined);
   }, [configurePins]);
 
   return (
@@ -152,7 +155,8 @@ export function SslPinningDemoScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Configuration</Text>
         <Text style={styles.row}>Host: {DEMO_HOST}</Text>
-        <Text style={styles.row}>Valid SPKI: {VALID_PIN}</Text>
+        <Text style={styles.row}>Valid SPKI (leaf): {VALID_PIN}</Text>
+        <Text style={styles.row}>Backup SPKI (WE1): {VALID_BACKUP_PIN}</Text>
         <Text style={styles.row}>
           Pinning configured: {ready ? 'Yes' : 'No'}
         </Text>
@@ -169,8 +173,14 @@ export function SslPinningDemoScreen() {
 
       <RequestCard
         state={pinnedOk}
-        onRun={() => runPinnedFetch([VALID_PIN], setPinnedOk, pinnedOk.label)}
-        hint="Uses Fortress.fetchPinned() with the correct SPKI hash."
+        onRun={() =>
+          runPinnedFetch(
+            [VALID_PIN, VALID_BACKUP_PIN],
+            setPinnedOk,
+            pinnedOk.label
+          )
+        }
+        hint="Uses Fortress.fetchPinned() with the current leaf + WE1 backup SPKI hashes."
       />
 
       <RequestCard

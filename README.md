@@ -2,7 +2,15 @@
 
 Native-first mobile security for React Native: root/jailbreak detection, anti-tampering (Frida, debugger, hooks), SSL pinning, shared C++ threat scoring, and configurable response policy.
 
-**Current version: 2.0.0** — see [MIGRATION_v2.md](./MIGRATION_v2.md) if upgrading from 1.x, and [CHANGELOG.md](./CHANGELOG.md) for the full list of changes.
+**Current version: 2.1.0** — see [MIGRATION_v2.md](./MIGRATION_v2.md) if upgrading from 1.x, and [CHANGELOG.md](./CHANGELOG.md) for the full list of changes.
+
+### What’s new in 2.1
+
+- React hooks: `useFortressStatus`, `useThreatListener`
+- Android environment checks (opt-in): mock location, ADB / developer options, untrusted install
+- Screen capture: detection (`checks.screenCapture`) + `setScreenCaptureBlocked()`
+- SSL helpers: `generateAtsPinnedDomains`, `generateNetworkSecurityConfigXml`, `ensureOkHttpFactory`
+- Server attestation payload: `collectAttestation({ nonce? })` — **no phone-home**
 
 ## Install
 
@@ -21,7 +29,7 @@ Requires React Native **0.73+**. Autolinking handles native setup. New Architect
 Call `Fortress.configure()` early (before sensitive screens or network calls):
 
 ```typescript
-import { Fortress } from 'react-native-fortress';
+import { Fortress, useFortressStatus, useThreatListener } from 'react-native-fortress';
 
 await Fortress.configure({
   mode: __DEV__ ? 'dev' : 'prod',
@@ -33,6 +41,10 @@ await Fortress.configure({
     jailbreak: true, // iOS
     emulator: false,
     repackaging: false,
+    mockLocation: false, // Android opt-in
+    developerOptions: false, // Android opt-in
+    untrustedInstall: false, // Android opt-in
+    screenCapture: false, // opt-in screenshot / recording signals
   },
   onCriticalThreat: 'log', // prefer 'log' until you need hard fail
   exitOn: 'high',
@@ -42,6 +54,20 @@ const compromised = await Fortress.isDeviceCompromised();
 const confidence = await Fortress.getThreatConfidence(); // 0–100
 const threats = await Fortress.runChecks();
 const status = await Fortress.getStatus();
+```
+
+### React hooks
+
+```typescript
+function SecurityBanner() {
+  const { status, loading, refresh } = useFortressStatus({ pollIntervalMs: 10_000 });
+  useThreatListener((event) => {
+    console.warn('threat', event.type, event.code);
+  });
+
+  if (loading) return null;
+  return status?.monitoring ? 'Fortress monitoring' : 'Fortress idle';
+}
 ```
 
 ## API reference
@@ -57,8 +83,12 @@ const status = await Fortress.getStatus();
 | `configureSslPinning(pins)` | Set SPKI pins per host |
 | `fetchPinned(url \| options)` | Pinned HTTP (`GET` by default; method/headers/body supported) |
 | `getSslPinningStatus()` | Configured hosts, pin counts, whether global `fetch` is covered |
+| `ensureOkHttpFactory()` | Android: re-assert OkHttp factory if another lib overwrote it |
+| `setScreenCaptureBlocked(bool)` | `FLAG_SECURE` (Android) / secure overlay (iOS) |
+| `collectAttestation({ nonce? })` | Server-bound payload — **no phone-home** |
 | `showBlockOverlay(message?)` | Force-show the native `block_ui` overlay (demos / custom policy) |
 | `addThreatListener(cb)` | Subscribe to live `onFortressThreat` events |
+| `useFortressStatus` / `useThreatListener` | React hooks for status + events |
 
 ### `configure` options
 
@@ -74,6 +104,10 @@ await Fortress.configure({
     jailbreak: true, // iOS
     emulator: false, // opt-in; medium severity (alone ≠ compromised)
     repackaging: false, // Android — requires expectedSigningCertificateSha256
+    mockLocation: false, // Android opt-in
+    developerOptions: false, // Android ADB / developer settings
+    untrustedInstall: false, // Android sideload / non-store
+    screenCapture: false, // screenshot / recording signals
   },
 
   onCriticalThreat: 'log', // 'log' | 'block_ui' | 'exit'
@@ -118,7 +152,9 @@ subscription.remove();
 ```typescript
 {
   type: 'frida' | 'debugger' | 'hooking' | 'root' | 'jailbreak'
-      | 'ssl_pin_failure' | 'emulator' | 'repackaging';
+      | 'ssl_pin_failure' | 'emulator' | 'repackaging'
+      | 'mock_location' | 'developer_options' | 'untrusted_installation'
+      | 'screenshot' | 'screen_recording';
   severity: 'low' | 'medium' | 'high' | 'critical';
   message: string;
   platform: 'ios' | 'android';
@@ -202,6 +238,50 @@ await Fortress.configure({
 - **Android:** Build props (`goldfish` / `ranchu` / sdk), QEMU/Genymotion files, related system props  
 - **iOS:** `TARGET_OS_SIMULATOR`, `hw.machine` / `uname` indicators, `SIMULATOR_DEVICE_NAME`
 
+## Environment signals (Android)
+
+All **opt-in** (default off):
+
+| Check | Threat type | Notes |
+|-------|-------------|--------|
+| `mockLocation` | `mock_location` | Mock GPS / allow-mock setting |
+| `developerOptions` | `developer_options` | ADB + developer settings |
+| `untrustedInstall` | `untrusted_installation` | Sideload / non-Play installer |
+
+```typescript
+await Fortress.configure({
+  checks: {
+    mockLocation: true,
+    developerOptions: true,
+    untrustedInstall: true,
+  },
+});
+```
+
+## Screen capture
+
+```typescript
+await Fortress.configure({ checks: { screenCapture: true } });
+await Fortress.setScreenCaptureBlocked(true); // FLAG_SECURE / iOS secure overlay
+```
+
+When `screenCapture` is enabled, screenshot / recording notifications emit `screenshot` / `screen_recording` threats (medium).
+
+## Server attestation (no phone-home)
+
+Fortress never phones home. Collect a payload and POST it to **your** backend:
+
+```typescript
+const payload = await Fortress.collectAttestation({ nonce: serverNonce });
+await fetch('https://api.example.com/attest', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(payload),
+});
+```
+
+`payload` includes `compromised`, `confidence`, `threats`, and platform `signals`. Optional Play Integrity / App Attest stay out of core — pair them in your server verifier if needed.
+
 ## SSL pinning
 
 Pin TLS with SPKI hashes (SHA-256, base64).
@@ -252,8 +332,23 @@ Hashes may include or omit the `sha256/` prefix (normalized either way).
 
 | Platform | What is pinned |
 |----------|----------------|
-| **Android** | `fetchPinned` **and** RN `fetch()` / XHR while Fortress’s OkHttp factory stays installed (eager package install + re-assert). Other libs that replace `OkHttpClientProvider` can undo this — configure pins early and check `getSslPinningStatus()`. |
-| **iOS** | **Only** `Fortress.fetchPinned`. Global `fetch()` / XHR are **not** intercepted. |
+| **Android** | `fetchPinned` **and** RN `fetch()` / XHR while Fortress’s OkHttp factory stays installed (eager package install + re-assert). Call `ensureOkHttpFactory()` if another lib overwrote the factory. Optional: merge `generateNetworkSecurityConfigXml(pins)` into `network_security_config.xml`. |
+| **iOS** | **`Fortress.fetchPinned`**. Global `fetch()` / XHR are **not** intercepted — merge `generateAtsPinnedDomains(pins)` into Info.plist `NSAppTransportSecurity` / `NSPinnedDomains` for app-wide ATS pinning (dual-stack with `fetchPinned`). |
+
+```typescript
+import {
+  generateAtsPinnedDomains,
+  generateNetworkSecurityConfigXml,
+} from 'react-native-fortress';
+
+const pins = [{ host: 'api.example.com', publicKeyHashes: ['...'] }];
+// Copy into Info.plist / Expo config plugin:
+JSON.stringify(generateAtsPinnedDomains(pins), null, 2);
+// Or Android XML:
+generateNetworkSecurityConfigXml(pins);
+
+await Fortress.ensureOkHttpFactory(); // Android coexistence
+```
 
 ### Failures and rotation
 
@@ -272,7 +367,9 @@ try {
 }
 ```
 
-Ship a **backup** pin before rotating the server cert, then remove the old pin in a later release. Pin the cert the **app actually sees** (often CDN/edge). Test a deliberate wrong pin in staging before production.
+Ship a **backup** pin (leaf + intermediate) before rotating the server cert, then remove the old pin in a later release. Pin the cert the **app actually sees** (often CDN/edge). Test a deliberate wrong pin in staging before production.
+
+**Symptom:** unpinned `fetch()` returns 200, but `fetchPinned` fails with `pin_mismatch` / `cancelled` → the SPKI in your app is stale. Re-run the openssl extract above against the live host and update `publicKeyHashes` (and the example demo pins if you use them).
 
 ## Repackaging detection (Android)
 
@@ -345,17 +442,17 @@ yarn build   # Yarn 4 does not always run prepare on install
 
 Use Node **24+** (see `.nvmrc`).
 
-### iOS after upgrading to 2.x
+### iOS after upgrading to 2.x / 2.1
 
 ```sh
 cd ios && pod install
 ```
 
-Needed so the pod picks up `cpp/` scoring sources and new Spec methods (`getThreatConfidence`, `getSslPinningStatus`, options-based `performPinnedRequest`).
+Needed so the pod picks up `cpp/` sources and new Spec methods (`getThreatConfidence`, `getSslPinningStatus`, `collectAttestationSignals`, `setScreenCaptureBlocked`, `reassertOkHttpFactory`, options-based `performPinnedRequest`).
 
 ### Android SSL not applying to `fetch()`
 
-Another library may have replaced `OkHttpClientProvider`. Call `configureSslPinning` early and inspect `getSslPinningStatus().coversGlobalFetch` / `okHttpFactoryInstalled`.
+Another library may have replaced `OkHttpClientProvider`. Call `configureSslPinning` early, then `ensureOkHttpFactory()`, and inspect `getSslPinningStatus().coversGlobalFetch` / `okHttpFactoryInstalled`.
 
 ## Migrating from 1.x
 
@@ -363,9 +460,9 @@ See **[MIGRATION_v2.md](./MIGRATION_v2.md)** for a step-by-step checklist (break
 
 ## Roadmap
 
-**2.0** is feature-complete for the committed scope (shared C++ scoring, API cleanup, SSL hardening, threat tuning, CI). Details: [CHANGELOG.md](./CHANGELOG.md).
+**2.1** is the current release (hooks, environment signals, SSL helpers, screen capture, attestation). Details: [CHANGELOG.md](./CHANGELOG.md).
 
-**2.1+:** Expo config plugin, React hooks, optional Play Integrity / DeviceCheck, fuller E2E.
+**Later:** Expo config plugin, optional Play Integrity / App Attest packages, fuller E2E.
 
 No mobile security library is unbreakable on a fully compromised device. Use layered detection, native enforcement, and **server-side** risk decisions for high-value flows.
 

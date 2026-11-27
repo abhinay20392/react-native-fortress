@@ -1,6 +1,8 @@
 import { NativeEventEmitter } from 'react-native';
+import { buildAttestationPayload } from './attestation';
 import NativeFortress from './NativeFortress';
 import type {
+  FortressAttestationPayload,
   FortressConfig,
   FortressStatus,
   FortressSubscription,
@@ -103,6 +105,60 @@ export const Fortress = {
     return NativeFortress.showBlockOverlay(
       message ?? 'Security threat detected (demo).'
     );
+  },
+
+  /**
+   * Collect a server-bound attestation payload (no phone-home).
+   * POST to your verifier; optionally include a nonce your server issued.
+   */
+  async collectAttestation(options?: {
+    nonce?: string;
+  }): Promise<FortressAttestationPayload> {
+    const [status, rawSignals] = await Promise.all([
+      Fortress.getStatus(),
+      NativeFortress.collectAttestationSignals(),
+    ]);
+
+    const signals = rawSignals as Record<string, unknown>;
+    const threats = Array.isArray(signals.threats)
+      ? parseThreats(signals.threats as Object[])
+      : [];
+    const compromised = Boolean(signals.compromised);
+    const confidence =
+      typeof signals.confidence === 'number' ? signals.confidence : 0;
+
+    const restSignals: Record<string, unknown> = { ...signals };
+    delete restSignals.threats;
+    delete restSignals.compromised;
+    delete restSignals.confidence;
+
+    return buildAttestationPayload({
+      status,
+      compromised,
+      confidence,
+      threats,
+      signals: {
+        ...(restSignals as Record<
+          string,
+          string | number | boolean | string[] | null
+        >),
+        ...(options?.nonce ? { nonce: options.nonce } : {}),
+      },
+    });
+  },
+
+  /** Block screenshots / screen recording where the OS allows it. */
+  setScreenCaptureBlocked(blocked: boolean): Promise<void> {
+    return NativeFortress.setScreenCaptureBlocked(blocked);
+  },
+
+  /**
+   * Re-assert Android OkHttp factory after another networking library
+   * may have overwritten it. No-op on iOS (returns current SSL status).
+   */
+  async ensureOkHttpFactory(): Promise<SslPinningStatus> {
+    const status = await NativeFortress.reassertOkHttpFactory();
+    return status as SslPinningStatus;
   },
 
   addThreatListener(

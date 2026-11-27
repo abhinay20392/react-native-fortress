@@ -1,6 +1,6 @@
 {
   "name": "react-native-fortress",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Native-first mobile security for React Native: anti-tampering, root/jailbreak detection, SSL pinning",
   "main": "./lib/module/index.js",
   "types": "./lib/typescript/src/index.d.ts",
@@ -41,7 +41,8 @@
     "typecheck": "tsc",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "test": "jest",
-    "test:cpp": "c++ -std=c++17 -I cpp cpp/fortress_scoring.cpp cpp/fortress_crypto.cpp cpp/tests/scoring_test.cpp -o /tmp/fortress_scoring_test && /tmp/fortress_scoring_test"
+    "test:cpp": "c++ -std=c++17 -I cpp cpp/fortress_scoring.cpp cpp/fortress_crypto.cpp cpp/tests/scoring_test.cpp -o /tmp/fortress_scoring_test && /tmp/fortress_scoring_test",
+    "smoke": "yarn typecheck && yarn test && yarn test:cpp"
   },
   "keywords": [
     "react-native",

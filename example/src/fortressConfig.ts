@@ -2,8 +2,8 @@ import { Fortress } from 'react-native-fortress';
 import type { FortressConfig } from 'react-native-fortress';
 
 /**
- * Safe defaults for the example app.
- * Prefer `mode` over ad-hoc `__DEV__` tamper toggles (v2).
+ * Dogfood defaults for the example app against the published 2.x API.
+ * Prefer `mode` over ad-hoc `__DEV__` tamper toggles.
  */
 export function exampleFortressConfig(
   overrides: Partial<FortressConfig> = {}
@@ -28,7 +28,15 @@ export function exampleFortressConfig(
     exitOn: overrides.exitOn ?? 'high',
     expectedSigningCertificateSha256:
       overrides.expectedSigningCertificateSha256,
-    scoring: overrides.scoring,
+    scoring: overrides.scoring ?? {
+      aloneAt: 'high',
+      countAtOrAbove: 'low',
+      countThreshold: 2,
+    },
+    threatTuning: {
+      dedupeEvents: true,
+      ...overrides.threatTuning,
+    },
     checks,
   };
 }

@@ -368,7 +368,8 @@ didReceiveChallenge:(NSURLAuthenticationChallenge *)challenge
         @"hosts": hosts,
         @"coversGlobalFetch": @NO,
         @"platformNote":
-            @"iOS: only Fortress.fetchPinned is certificate-pinned. Global fetch()/XHR are not intercepted.",
+            @"iOS: only Fortress.fetchPinned is certificate-pinned. For app-wide coverage merge "
+            @"generateAtsPinnedDomains() into Info.plist NSPinnedDomains (ATS), or dual-stack both.",
     };
 }
 

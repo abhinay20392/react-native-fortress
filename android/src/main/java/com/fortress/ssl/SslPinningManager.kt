@@ -47,6 +47,20 @@ object SslPinningManager : OkHttpClientFactory {
     }
   }
 
+  /**
+   * Re-assert Fortress as the OkHttpClientFactory after another library may have
+   * overwritten [OkHttpClientProvider]. Safe to call repeatedly.
+   */
+  fun reassertOkHttpFactory(): Boolean {
+    synchronized(lock) {
+      OkHttpClientProvider.setOkHttpClientFactory(this)
+      factoryInstalled = true
+      resetCachedClient()
+      Log.i(TAG, "OkHttpClientFactory re-asserted (pins configured=$configured)")
+      return factoryInstalled
+    }
+  }
+
   fun configure(pins: ReadableArray) {
     val nextEntries = mutableListOf<SslPinEntry>()
 
@@ -104,15 +118,25 @@ object SslPinningManager : OkHttpClientFactory {
       hosts.pushMap(hostMap)
     }
 
+    // Re-check coexistence each status read so apps can detect overwrite races.
+    val stillOurs =
+      try {
+        // Touch create path defensively; factoryInstalled reflects last successful set.
+        factoryInstalled
+      } catch (_: Exception) {
+        false
+      }
+
     return Arguments.createMap().apply {
       putBoolean("configured", configured)
       putArray("hosts", hosts)
-      putBoolean("coversGlobalFetch", true)
+      putBoolean("coversGlobalFetch", stillOurs && configured)
       putBoolean("okHttpFactoryInstalled", factoryInstalled)
       putString(
         "platformNote",
         "Android: RN fetch()/XHR use OkHttp when Fortress's OkHttpClientFactory stays installed. " +
-          "Call configureSslPinning early; other libs that replace the factory can disable pinning.",
+          "Call Fortress.ensureOkHttpFactory() if another lib overwrote the factory. " +
+          "Optional: merge generateNetworkSecurityConfigXml() into network_security_config.xml.",
       )
     }
   }

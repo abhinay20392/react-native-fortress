@@ -1,5 +1,10 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { Fortress } from '../Fortress';
+import {
+  generateAtsPinnedDomains,
+  generateNetworkSecurityConfigXml,
+} from '../sslHelpers';
+import { buildAttestationPayload } from '../attestation';
 
 describe('Fortress (JS fallback)', () => {
   it('configures and returns status', async () => {
@@ -14,7 +19,7 @@ describe('Fortress (JS fallback)', () => {
 
     expect(status.configured).toBe(true);
     expect(status.monitoring).toBe(true);
-    expect(status.version).toBe('2.0.0');
+    expect(status.version).toBe('2.1.0');
     expect(status.mode).toBe('dev');
     expect(status.exitOn).toBe('critical');
   });
@@ -100,5 +105,82 @@ describe('Fortress (JS fallback)', () => {
     });
     const status = await Fortress.getStatus();
     expect(status.configured).toBe(true);
+  });
+
+  it('accepts environment and screenCapture checks', async () => {
+    await Fortress.configure({
+      checks: {
+        mockLocation: true,
+        developerOptions: true,
+        untrustedInstall: true,
+        screenCapture: true,
+      },
+    });
+    const status = await Fortress.getStatus();
+    expect(status.configured).toBe(true);
+  });
+
+  it('supports screen capture block and attestation in stub mode', async () => {
+    await Fortress.setScreenCaptureBlocked(true);
+    const attestation = await Fortress.collectAttestation({ nonce: 'n-1' });
+    expect(attestation.version).toBe('2.1.0');
+    expect(attestation.compromised).toBe(false);
+    expect(attestation.signals.nonce).toBe('n-1');
+    expect(attestation.signals.screenCaptureBlocked).toBe(true);
+  });
+
+  it('supports ensureOkHttpFactory in stub mode', async () => {
+    const status = await Fortress.ensureOkHttpFactory();
+    expect(status.configured).toEqual(expect.any(Boolean));
+  });
+});
+
+describe('SSL helpers', () => {
+  const pins = [
+    {
+      host: 'api.example.com',
+      publicKeyHashes: ['sha256/ABC=', 'DEF='],
+      includeSubdomains: true,
+    },
+  ];
+
+  it('generates ATS pinned domains', () => {
+    const ats = generateAtsPinnedDomains(pins) as {
+      NSAppTransportSecurity: {
+        NSPinnedDomains: Record<string, { NSIncludesSubdomains: boolean }>;
+      };
+    };
+    expect(
+      ats.NSAppTransportSecurity.NSPinnedDomains['api.example.com']
+        ?.NSIncludesSubdomains
+    ).toBe(true);
+  });
+
+  it('generates network security config XML', () => {
+    const xml = generateNetworkSecurityConfigXml(pins);
+    expect(xml).toContain('api.example.com');
+    expect(xml).toContain('digest="SHA-256"');
+    expect(xml).toContain('ABC=');
+  });
+});
+
+describe('attestation helper', () => {
+  it('builds server-bound payload', () => {
+    const payload = buildAttestationPayload({
+      status: {
+        monitoring: true,
+        configured: true,
+        platform: 'android',
+        version: '2.1.0',
+        sslPinningConfigured: true,
+      },
+      compromised: false,
+      confidence: 12,
+      threats: [],
+      signals: { adbEnabled: false },
+    });
+    expect(payload.platform).toBe('android');
+    expect(payload.confidence).toBe(12);
+    expect(payload.signals.adbEnabled).toBe(false);
   });
 });

@@ -2,6 +2,7 @@
 
 #import "FortressEventEmitter.h"
 #import "jailbreak/JailbreakDetector.h"
+#import "screen/ScreenCaptureGuard.h"
 #import "ssl/SslPinningManager.h"
 #import "ui/UiBlocker.h"
 
@@ -117,7 +118,7 @@
         @"configured": @(self.orchestrator.configured),
         @"sslPinningConfigured": @([SslPinningManager shared].configured),
         @"platform": @"ios",
-        @"version": @"2.0.0",
+        @"version": @"2.1.0",
         @"exitOn": self.orchestrator.configuredExitOn ?: @"high",
         @"pollIntervalMs": @(self.orchestrator.configuredPollIntervalMs),
         @"lastThreatCount": @(self.orchestrator.lastThreats.count),
@@ -141,6 +142,27 @@
     NSString *text = message.length > 0 ? message : @"Security threat detected (demo).";
     [self.orchestrator showBlockOverlayWithMessage:text];
     resolve(nil);
+}
+
+- (void)collectAttestationSignals:(RCTPromiseResolveBlock)resolve
+                           reject:(RCTPromiseRejectBlock)reject
+{
+    resolve([self.orchestrator collectAttestationSignals]);
+}
+
+- (void)setScreenCaptureBlocked:(BOOL)blocked
+                        resolve:(RCTPromiseResolveBlock)resolve
+                         reject:(RCTPromiseRejectBlock)reject
+{
+    [[ScreenCaptureGuard shared] setBlocked:blocked];
+    resolve(nil);
+}
+
+- (void)reassertOkHttpFactory:(RCTPromiseResolveBlock)resolve
+                       reject:(RCTPromiseRejectBlock)reject
+{
+    // Android-only coexistence helper; iOS returns current pinning status.
+    resolve([[SslPinningManager shared] pinningStatus]);
 }
 
 - (void)addListener:(NSString *)eventName

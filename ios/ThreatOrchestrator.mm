@@ -4,8 +4,12 @@
 #import "ThreatScoring.h"
 #import "emulator/EmulatorDetector.h"
 #import "jailbreak/JailbreakDetector.h"
+#import "screen/ScreenCaptureGuard.h"
 #import "tamper/TamperDetector.h"
 #import "ui/UiBlocker.h"
+
+#import <UIKit/UIKit.h>
+#import <sys/utsname.h>
 
 @interface ThreatOrchestrator ()
 
@@ -17,6 +21,7 @@
 @property (nonatomic, assign) BOOL checksJailbreak;
 @property (nonatomic, assign) BOOL checksTamper;
 @property (nonatomic, assign) BOOL checksEmulator;
+@property (nonatomic, assign) BOOL checksScreenCapture;
 @property (nonatomic, copy) NSString *onCriticalThreat;
 @property (nonatomic, copy) NSString *exitOn;
 @property (nonatomic, copy, nullable) NSString *mode;
@@ -41,6 +46,7 @@
         _checksJailbreak = YES;
         _checksTamper = YES;
         _checksEmulator = NO;
+        _checksScreenCapture = NO;
         _onCriticalThreat = @"log";
         _exitOn = @"high";
         _severityOverrides = @{};
@@ -105,6 +111,13 @@
         id emulator = checks[@"emulator"];
         if ([emulator isKindOfClass:[NSNumber class]]) {
             self.checksEmulator = [emulator boolValue];
+        }
+        id screenCapture = checks[@"screenCapture"];
+        if ([screenCapture isKindOfClass:[NSNumber class]]) {
+            self.checksScreenCapture = [screenCapture boolValue];
+            if (self.checksScreenCapture) {
+                [[ScreenCaptureGuard shared] startObserving];
+            }
         }
     }
 
@@ -221,13 +234,59 @@
     return [EmulatorDetector runChecks];
 }
 
+- (NSArray<FortressThreatResult *> *)runScreenCaptureChecks
+{
+    if (!self.checksScreenCapture) {
+        return @[];
+    }
+    [[ScreenCaptureGuard shared] startObserving];
+    return [[ScreenCaptureGuard shared] consumeDetectionThreats];
+}
+
 - (NSArray<FortressThreatResult *> *)runAllChecks
 {
     NSMutableArray<FortressThreatResult *> *threats = [NSMutableArray array];
     [threats addObjectsFromArray:[self runIntegrityChecks]];
     [threats addObjectsFromArray:[self runTamperChecks]];
     [threats addObjectsFromArray:[self runEmulatorChecks]];
+    [threats addObjectsFromArray:[self runScreenCaptureChecks]];
     return [self applyTuningToThreats:threats];
+}
+
+- (NSDictionary *)collectAttestationSignals
+{
+    NSBundle *bundle = [NSBundle mainBundle];
+    struct utsname systemInfo;
+    uname(&systemInfo);
+    NSString *machine = [NSString stringWithCString:systemInfo.machine encoding:NSUTF8StringEncoding] ?: @"";
+
+    NSMutableDictionary *signals = [@{
+        @"bundleId": bundle.bundleIdentifier ?: [NSNull null],
+        @"bundleVersion": [bundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: [NSNull null],
+        @"buildNumber": [bundle objectForInfoDictionaryKey:@"CFBundleVersion"] ?: [NSNull null],
+        @"machine": machine,
+        @"systemVersion": UIDevice.currentDevice.systemVersion ?: @"",
+        @"checksScreenCapture": @(self.checksScreenCapture),
+#if TARGET_OS_SIMULATOR
+        @"simulator": @YES,
+#else
+        @"simulator": @NO,
+#endif
+    } mutableCopy];
+
+    NSDictionary *screenSignals = [[ScreenCaptureGuard shared] attestationSignals];
+    [signals addEntriesFromDictionary:screenSignals];
+
+    // Snapshot threats without applying exit/block_ui policy.
+    NSArray<FortressThreatResult *> *threats = [self runAllChecks];
+    NSMutableArray *threatPayload = [NSMutableArray array];
+    for (FortressThreatResult *threat in threats) {
+        [threatPayload addObject:[threat toDictionary]];
+    }
+    signals[@"threats"] = threatPayload;
+    signals[@"compromised"] = @([FortressThreatScoring isCompromisedWithThreats:threats]);
+    signals[@"confidence"] = @([FortressThreatScoring confidenceWithThreats:threats]);
+    return signals;
 }
 
 - (NSArray<FortressThreatResult *> *)applyTuningToThreats:(NSArray<FortressThreatResult *> *)threats

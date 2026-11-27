@@ -8,9 +8,11 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
 import com.fortress.emulator.EmulatorDetector
+import com.fortress.environment.EnvironmentDetector
 import com.fortress.repackaging.RepackagingDetector
 import com.fortress.root.RootDetector
 import com.fortress.root.ThreatResult
+import com.fortress.screen.ScreenCaptureGuard
 import com.fortress.tamper.TamperDetector
 import com.fortress.ui.UiBlocker
 
@@ -31,6 +33,10 @@ class ThreatOrchestrator(
   private var checksTamper = true
   private var checksEmulator = false
   private var checksRepackaging = false
+  private var checksMockLocation = false
+  private var checksDeveloperOptions = false
+  private var checksUntrustedInstall = false
+  private var checksScreenCapture = false
   private var onCriticalThreat = "log"
   private var exitOn = "high"
   private var mode: String? = null
@@ -112,6 +118,18 @@ class ThreatOrchestrator(
         }
         if (checks.hasKey("repackaging")) {
           nextChecksRepackaging = checks.getBoolean("repackaging")
+        }
+        if (checks.hasKey("mockLocation")) {
+          checksMockLocation = checks.getBoolean("mockLocation")
+        }
+        if (checks.hasKey("developerOptions")) {
+          checksDeveloperOptions = checks.getBoolean("developerOptions")
+        }
+        if (checks.hasKey("untrustedInstall")) {
+          checksUntrustedInstall = checks.getBoolean("untrustedInstall")
+        }
+        if (checks.hasKey("screenCapture")) {
+          checksScreenCapture = checks.getBoolean("screenCapture")
         }
       }
     }
@@ -227,13 +245,76 @@ class ThreatOrchestrator(
     return RepackagingDetector.runChecks(reactContext)
   }
 
+  fun runEnvironmentChecks(): List<ThreatResult> {
+    val threats = mutableListOf<ThreatResult>()
+    if (checksMockLocation) {
+      threats.addAll(EnvironmentDetector.runMockLocationChecks(reactContext))
+    }
+    if (checksDeveloperOptions) {
+      threats.addAll(EnvironmentDetector.runDeveloperOptionsChecks(reactContext))
+    }
+    if (checksUntrustedInstall) {
+      threats.addAll(EnvironmentDetector.runUntrustedInstallChecks(reactContext))
+    }
+    return threats
+  }
+
+  fun runScreenCaptureChecks(): List<ThreatResult> {
+    if (!checksScreenCapture) {
+      return emptyList()
+    }
+    ScreenCaptureGuard.onHostResume(reactContext)
+    return ScreenCaptureGuard.consumeDetectionThreats()
+  }
+
   fun runAllChecks(): List<ThreatResult> {
     val threats = mutableListOf<ThreatResult>()
     threats.addAll(runIntegrityChecks())
     threats.addAll(runTamperChecks())
     threats.addAll(runEmulatorChecks())
     threats.addAll(runRepackagingChecks())
+    threats.addAll(runEnvironmentChecks())
+    threats.addAll(runScreenCaptureChecks())
     return ThreatTuning.apply(threats, allowlist, severityOverrides)
+  }
+
+  fun collectAttestationSignals(): WritableMap {
+    val map = Arguments.createMap()
+    val env = EnvironmentDetector.collectSignals(reactContext)
+    env.forEach { (key, value) ->
+      when (value) {
+        null -> map.putNull(key)
+        is String -> map.putString(key, value)
+        is Int -> map.putInt(key, value)
+        is Long -> map.putDouble(key, value.toDouble())
+        is Double -> map.putDouble(key, value)
+        is Boolean -> map.putBoolean(key, value)
+        else -> map.putString(key, value.toString())
+      }
+    }
+    ScreenCaptureGuard.attestationSignals().forEach { (key, value) ->
+      when (value) {
+        null -> map.putNull(key)
+        is String -> map.putString(key, value)
+        is Boolean -> map.putBoolean(key, value)
+        else -> map.putString(key, value.toString())
+      }
+    }
+    map.putBoolean("checksMockLocation", checksMockLocation)
+    map.putBoolean("checksDeveloperOptions", checksDeveloperOptions)
+    map.putBoolean("checksUntrustedInstall", checksUntrustedInstall)
+    map.putBoolean("checksScreenCapture", checksScreenCapture)
+
+    // Snapshot threats without applying exit/block_ui policy.
+    val threats = runAllChecks()
+    val threatArray = Arguments.createArray()
+    threats.forEach { threat ->
+      threatArray.pushMap(threatToMap(reactContext, threat))
+    }
+    map.putArray("threats", threatArray)
+    map.putBoolean("compromised", ThreatScoring.isCompromised(threats))
+    map.putInt("confidence", ThreatScoring.confidence(threats))
+    return map
   }
 
   fun isDeviceCompromised(): Boolean {

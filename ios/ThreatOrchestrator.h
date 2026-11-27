@@ -22,6 +22,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)showBlockOverlayWithMessage:(NSString *)message;
 - (BOOL)isDeviceCompromised;
 - (NSInteger)threatConfidence;
+- (NSDictionary *)collectAttestationSignals;
 - (void)destroy;
 
 @property (nonatomic, copy, readonly) NSArray<FortressThreatResult *> *lastThreats;
