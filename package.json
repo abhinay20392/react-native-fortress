@@ -37,12 +37,24 @@
     "example": "yarn workspace react-native-fortress-example",
     "build": "bob build",
     "clean": "del-cli android/build example/android/build example/android/app/build example/ios/build lib",
-    "prepare": "bob build",
+    "prepare": "husky || true",
+    "postinstall": "husky || true",
+    "prepublishOnly": "bob build",
+    "prepack": "pinst --disable",
+    "postpack": "pinst --enable",
     "typecheck": "tsc",
     "lint": "eslint \"**/*.{js,ts,tsx}\"",
     "test": "jest",
     "test:cpp": "c++ -std=c++17 -I cpp cpp/fortress_scoring.cpp cpp/fortress_crypto.cpp cpp/tests/scoring_test.cpp -o /tmp/fortress_scoring_test && /tmp/fortress_scoring_test",
     "smoke": "yarn typecheck && yarn test && yarn test:cpp"
+  },
+  "lint-staged": {
+    "*.{js,jsx,ts,tsx}": [
+      "eslint --fix --max-warnings=0"
+    ],
+    "*.{json,md,yml,yaml}": [
+      "prettier --write"
+    ]
   },
   "keywords": [
     "react-native",
@@ -82,7 +94,10 @@
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-ft-flow": "^3.0.11",
     "eslint-plugin-prettier": "^5.5.6",
+    "husky": "^9.1.7",
     "jest": "^29.7.0",
+    "lint-staged": "^17.6.3",
+    "pinst": "^3.0.0",
     "prettier": "^3.8.3",
     "react": "19.2.3",
     "react-native": "0.85.3",

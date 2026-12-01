@@ -196,9 +196,9 @@ export function DeviceIntegrityScreen() {
       <View style={styles.card}>
         <Text style={styles.cardTitle}>block_ui overlay</Text>
         <Text style={styles.hint}>
-          Default policy is `log`, so you will not see a blocker until you enable
-          it. Policy only fires on high/critical threats (emulator alone is
-          medium). Use the demo button to preview the native overlay anytime.
+          Default policy is `log`, so you will not see a blocker until you
+          enable it. Policy only fires on high/critical threats (emulator alone
+          is medium). Use the demo button to preview the native overlay anytime.
         </Text>
         <Pressable
           style={[styles.button, styles.buttonDanger]}
@@ -217,7 +217,7 @@ export function DeviceIntegrityScreen() {
           <Text style={styles.buttonText}>Show block_ui demo</Text>
         </Pressable>
         <Pressable
-          style={[styles.buttonSecondary, { marginTop: 8 }]}
+          style={styles.buttonSecondary}
           onPress={async () => {
             try {
               await configureExampleFortress({
@@ -345,6 +345,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
+    marginTop: 8,
   },
   buttonSecondaryText: {
     color: '#e2e8f0',

@@ -29,7 +29,11 @@ Requires React Native **0.73+**. Autolinking handles native setup. New Architect
 Call `Fortress.configure()` early (before sensitive screens or network calls):
 
 ```typescript
-import { Fortress, useFortressStatus, useThreatListener } from 'react-native-fortress';
+import {
+  Fortress,
+  useFortressStatus,
+  useThreatListener,
+} from 'react-native-fortress';
 
 await Fortress.configure({
   mode: __DEV__ ? 'dev' : 'prod',
@@ -60,7 +64,9 @@ const status = await Fortress.getStatus();
 
 ```typescript
 function SecurityBanner() {
-  const { status, loading, refresh } = useFortressStatus({ pollIntervalMs: 10_000 });
+  const { status, loading, refresh } = useFortressStatus({
+    pollIntervalMs: 10_000,
+  });
   useThreatListener((event) => {
     console.warn('threat', event.type, event.code);
   });
@@ -72,23 +78,23 @@ function SecurityBanner() {
 
 ## API reference
 
-| Method | Description |
-|--------|-------------|
-| `configure(config)` | Enable checks, scoring, tuning, monitoring, and response policy |
-| `startMonitoring()` / `stopMonitoring()` | Control native background polling |
-| `runChecks()` | Run enabled checks on demand → `ThreatEvent[]` (also applies policy) |
-| `isDeviceCompromised()` | `true` when shared **C++ scoring** marks the device compromised |
-| `getThreatConfidence()` | 0–100 confidence for the current **tuned** threat set |
-| `getStatus()` | Monitoring, platform, version, `mode`, `exitOn`, last poll stats |
-| `configureSslPinning(pins)` | Set SPKI pins per host |
-| `fetchPinned(url \| options)` | Pinned HTTP (`GET` by default; method/headers/body supported) |
-| `getSslPinningStatus()` | Configured hosts, pin counts, whether global `fetch` is covered |
-| `ensureOkHttpFactory()` | Android: re-assert OkHttp factory if another lib overwrote it |
-| `setScreenCaptureBlocked(bool)` | `FLAG_SECURE` (Android) / secure overlay (iOS) |
-| `collectAttestation({ nonce? })` | Server-bound payload — **no phone-home** |
-| `showBlockOverlay(message?)` | Force-show the native `block_ui` overlay (demos / custom policy) |
-| `addThreatListener(cb)` | Subscribe to live `onFortressThreat` events |
-| `useFortressStatus` / `useThreatListener` | React hooks for status + events |
+| Method                                    | Description                                                          |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| `configure(config)`                       | Enable checks, scoring, tuning, monitoring, and response policy      |
+| `startMonitoring()` / `stopMonitoring()`  | Control native background polling                                    |
+| `runChecks()`                             | Run enabled checks on demand → `ThreatEvent[]` (also applies policy) |
+| `isDeviceCompromised()`                   | `true` when shared **C++ scoring** marks the device compromised      |
+| `getThreatConfidence()`                   | 0–100 confidence for the current **tuned** threat set                |
+| `getStatus()`                             | Monitoring, platform, version, `mode`, `exitOn`, last poll stats     |
+| `configureSslPinning(pins)`               | Set SPKI pins per host                                               |
+| `fetchPinned(url \| options)`             | Pinned HTTP (`GET` by default; method/headers/body supported)        |
+| `getSslPinningStatus()`                   | Configured hosts, pin counts, whether global `fetch` is covered      |
+| `ensureOkHttpFactory()`                   | Android: re-assert OkHttp factory if another lib overwrote it        |
+| `setScreenCaptureBlocked(bool)`           | `FLAG_SECURE` (Android) / secure overlay (iOS)                       |
+| `collectAttestation({ nonce? })`          | Server-bound payload — **no phone-home**                             |
+| `showBlockOverlay(message?)`              | Force-show the native `block_ui` overlay (demos / custom policy)     |
+| `addThreatListener(cb)`                   | Subscribe to live `onFortressThreat` events                          |
+| `useFortressStatus` / `useThreatListener` | React hooks for status + events                                      |
 
 ### `configure` options
 
@@ -129,16 +135,16 @@ await Fortress.configure({
 });
 ```
 
-| Option | Default | Notes |
-|--------|---------|--------|
-| `mode` | omitted | Soft-defaults `checks.tamper` when tamper is not set (`dev`→false, `prod`→true) |
-| `monitor` | `false` | Start background polling after configure |
-| `pollIntervalMs` | `30000` | Minimum `5000` |
-| `onCriticalThreat` | `'log'` | Response when severity ≥ `exitOn` |
-| `exitOn` | `'high'` | Floor for `exit` / `block_ui` |
-| `scoring` | see below | Shared C++ compromise policy |
-| `threatTuning` | see below | Allowlist / severity overrides / emit dedupe |
-| `expectedSigningCertificateSha256` | — | **Required** if `checks.repackaging: true` |
+| Option                             | Default   | Notes                                                                           |
+| ---------------------------------- | --------- | ------------------------------------------------------------------------------- |
+| `mode`                             | omitted   | Soft-defaults `checks.tamper` when tamper is not set (`dev`→false, `prod`→true) |
+| `monitor`                          | `false`   | Start background polling after configure                                        |
+| `pollIntervalMs`                   | `30000`   | Minimum `5000`                                                                  |
+| `onCriticalThreat`                 | `'log'`   | Response when severity ≥ `exitOn`                                               |
+| `exitOn`                           | `'high'`  | Floor for `exit` / `block_ui`                                                   |
+| `scoring`                          | see below | Shared C++ compromise policy                                                    |
+| `threatTuning`                     | see below | Allowlist / severity overrides / emit dedupe                                    |
+| `expectedSigningCertificateSha256` | —         | **Required** if `checks.repackaging: true`                                      |
 
 ### Threat events
 
@@ -169,9 +175,9 @@ subscription.remove();
 
 Compromise is decided in **native C++** (`cpp/fortress_scoring.cpp`) on Android and iOS — not in JavaScript.
 
-| Rule (defaults) | Result |
-|-----------------|--------|
-| Any threat ≥ `aloneAt` (`high`) | Compromised |
+| Rule (defaults)                                                      | Result      |
+| -------------------------------------------------------------------- | ----------- |
+| Any threat ≥ `aloneAt` (`high`)                                      | Compromised |
 | Count of threats ≥ `countAtOrAbove` (`low`) ≥ `countThreshold` (`2`) | Compromised |
 
 ```typescript
@@ -191,11 +197,11 @@ const confidence = await Fortress.getThreatConfidence(); // 0–100
 
 Applied **after** detectors, **before** C++ scoring / emit / policy:
 
-| Field | Purpose |
-|-------|---------|
-| `severityOverrides` | Remap severity by threat type (e.g. quieter `debugger` in staging) |
-| `allowlist` | Drop threat types entirely (internal builds, emulator farms, MDM) |
-| `dedupeEvents` | Default `true` — monitoring only re-emits JS events when the threat set changes. `exit` / `block_ui` still evaluate every poll. |
+| Field               | Purpose                                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `severityOverrides` | Remap severity by threat type (e.g. quieter `debugger` in staging)                                                              |
+| `allowlist`         | Drop threat types entirely (internal builds, emulator farms, MDM)                                                               |
+| `dedupeEvents`      | Default `true` — monitoring only re-emits JS events when the threat set changes. `exit` / `block_ui` still evaluate every poll. |
 
 ```typescript
 await Fortress.configure({
@@ -209,11 +215,11 @@ await Fortress.configure({
 
 ## Response policy (`onCriticalThreat` + `exitOn`)
 
-| `onCriticalThreat` | Behavior |
-|--------------------|----------|
-| `log` (default) | Log + emit events |
-| `exit` | Kill the process when a threat ≥ `exitOn` is seen |
-| `block_ui` | Native full-screen overlay (non-dismissible; does not rely on JS) |
+| `onCriticalThreat` | Behavior                                                          |
+| ------------------ | ----------------------------------------------------------------- |
+| `log` (default)    | Log + emit events                                                 |
+| `exit`             | Kill the process when a threat ≥ `exitOn` is seen                 |
+| `block_ui`         | Native full-screen overlay (non-dismissible; does not rely on JS) |
 
 `exitOn` defaults to `'high'` (high **or** critical). Use `'critical'` to enforce only on critical threats.
 
@@ -235,17 +241,17 @@ await Fortress.configure({
 });
 ```
 
-- **Android:** Build props (`goldfish` / `ranchu` / sdk), QEMU/Genymotion files, related system props  
+- **Android:** Build props (`goldfish` / `ranchu` / sdk), QEMU/Genymotion files, related system props
 - **iOS:** `TARGET_OS_SIMULATOR`, `hw.machine` / `uname` indicators, `SIMULATOR_DEVICE_NAME`
 
 ## Environment signals (Android)
 
 All **opt-in** (default off):
 
-| Check | Threat type | Notes |
-|-------|-------------|--------|
-| `mockLocation` | `mock_location` | Mock GPS / allow-mock setting |
-| `developerOptions` | `developer_options` | ADB + developer settings |
+| Check              | Threat type              | Notes                         |
+| ------------------ | ------------------------ | ----------------------------- |
+| `mockLocation`     | `mock_location`          | Mock GPS / allow-mock setting |
+| `developerOptions` | `developer_options`      | ADB + developer settings      |
 | `untrustedInstall` | `untrusted_installation` | Sideload / non-Play installer |
 
 ```typescript
@@ -330,10 +336,10 @@ Hashes may include or omit the `sha256/` prefix (normalized either way).
 
 ### Platform coverage
 
-| Platform | What is pinned |
-|----------|----------------|
+| Platform    | What is pinned                                                                                                                                                                                                                                                                                |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Android** | `fetchPinned` **and** RN `fetch()` / XHR while Fortress’s OkHttp factory stays installed (eager package install + re-assert). Call `ensureOkHttpFactory()` if another lib overwrote the factory. Optional: merge `generateNetworkSecurityConfigXml(pins)` into `network_security_config.xml`. |
-| **iOS** | **`Fortress.fetchPinned`**. Global `fetch()` / XHR are **not** intercepted — merge `generateAtsPinnedDomains(pins)` into Info.plist `NSAppTransportSecurity` / `NSPinnedDomains` for app-wide ATS pinning (dual-stack with `fetchPinned`). |
+| **iOS**     | **`Fortress.fetchPinned`**. Global `fetch()` / XHR are **not** intercepted — merge `generateAtsPinnedDomains(pins)` into Info.plist `NSAppTransportSecurity` / `NSPinnedDomains` for app-wide ATS pinning (dual-stack with `fetchPinned`).                                                    |
 
 ```typescript
 import {
@@ -352,12 +358,12 @@ await Fortress.ensureOkHttpFactory(); // Android coexistence
 
 ### Failures and rotation
 
-| Situation | Code | `userInfo.reason` |
-|-----------|------|-------------------|
-| Wrong / outdated pin | `E_SSL_PIN_FAILURE` | `pin_mismatch` (+ `ssl_pin_failure` threat) |
-| Pinning not configured | `E_SSL_PINNING` | `not_configured` |
-| Bad URL / method | `E_SSL_REQUEST` | `invalid_url` / `unsupported_method` |
-| Other network failure | `E_SSL_REQUEST` | `network` |
+| Situation              | Code                | `userInfo.reason`                           |
+| ---------------------- | ------------------- | ------------------------------------------- |
+| Wrong / outdated pin   | `E_SSL_PIN_FAILURE` | `pin_mismatch` (+ `ssl_pin_failure` threat) |
+| Pinning not configured | `E_SSL_PINNING`     | `not_configured`                            |
+| Bad URL / method       | `E_SSL_REQUEST`     | `invalid_url` / `unsupported_method`        |
+| Other network failure  | `E_SSL_REQUEST`     | `network`                                   |
 
 ```typescript
 try {
@@ -389,10 +395,10 @@ keytool -list -v -keystore your-release.keystore -alias your-alias \
 
 ### Play App Signing
 
-| Key | Use for `expectedSigningCertificateSha256`? |
-|-----|-----------------------------------------------|
-| **App signing key** (Play Console → App signing) | **Yes** — what devices install |
-| **Upload key** (local upload keystore) | **No** for production users — false positives |
+| Key                                              | Use for `expectedSigningCertificateSha256`?   |
+| ------------------------------------------------ | --------------------------------------------- |
+| **App signing key** (Play Console → App signing) | **Yes** — what devices install                |
+| **Upload key** (local upload keystore)           | **No** for production users — false positives |
 
 Disable `repackaging` on debug builds (debug keystore never matches).
 
@@ -438,9 +444,12 @@ Run from the **repo root**, not `example/`:
 ```sh
 yarn install
 yarn build   # Yarn 4 does not always run prepare on install
+yarn husky   # ensure git pre-commit hooks (lint-staged) are installed
 ```
 
 Use Node **24+** (see `.nvmrc`).
+
+Pre-commit runs `lint-staged` (`eslint --max-warnings=0` on staged JS/TS). Commits with lint errors are blocked. Bypass only if you must: `HUSKY=0 git commit ...`.
 
 ### iOS after upgrading to 2.x / 2.1
 
